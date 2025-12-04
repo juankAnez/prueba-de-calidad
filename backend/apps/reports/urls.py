@@ -1,10 +1,9 @@
-from django.urls import path, include
-from rest_framework.routers import DefaultRouter
+from django.urls import path
 from .views import ReportViewSet
 
-router = DefaultRouter()
-router.register(r'reports', ReportViewSet, basename='reports')
-
+# Manual URL configuration for ViewSet without queryset
 urlpatterns = [
-    path('', include(router.urls)),
+    path('scans/<int:pk>/report/', 
+         ReportViewSet.as_view({'get': 'download_pdf'}), 
+         name='scan-report'),
 ]

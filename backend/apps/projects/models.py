@@ -1,5 +1,6 @@
 from django.db import models
 from django.utils.translation import gettext_lazy as _
+from django.conf import settings
 
 class Project(models.Model):
     class ProjectType(models.TextChoices):
@@ -9,6 +10,11 @@ class Project(models.Model):
         DESKTOP = 'DESKTOP', _('Desktop App')
         OTHER = 'OTHER', _('Other')
 
+    owner = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='projects'
+    )
     name = models.CharField(max_length=255)
     description = models.TextField(blank=True)
     project_type = models.CharField(
@@ -21,6 +27,13 @@ class Project(models.Model):
 
     def __str__(self):
         return self.name
+
+    class Meta:
+        ordering = ['-created_at']
+        indexes = [
+            models.Index(fields=['owner', '-created_at']),
+        ]
+
 
 class Repository(models.Model):
     project = models.OneToOneField(Project, on_delete=models.CASCADE, related_name='repository')

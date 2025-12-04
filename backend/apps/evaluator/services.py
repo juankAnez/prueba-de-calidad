@@ -84,9 +84,9 @@ class EvaluationEngine:
             # Run radon cc
             result = subprocess.run(
                 ['radon', 'cc', self.temp_dir, '-j'], 
-                capture_output=True, text=True
+                capture_output=True, text=True, timeout=60
             )
-            if result.returncode == 0:
+            if result.returncode == 0 and result.stdout:
                 data = json.loads(result.stdout)
                 for file_path, blocks in data.items():
                     for block in blocks:
@@ -95,10 +95,35 @@ class EvaluationEngine:
                                 'category': 'Maintainability',
                                 'metric': f"High Complexity in {block['name']}",
                                 'value': f"CC: {block['complexity']}",
-                                'score': max(0, 100 - (block['complexity'] * 2))
+                                'score': max(0, 100 - (block['complexity'] * 2)),
+                                'file': file_path
                             })
+            else:
+                logger.warning(f"Radon returned no data or failed with code {result.returncode}")
+        except FileNotFoundError:
+            logger.error("Radon not found. Please install radon: pip install radon")
+            findings.append({
+                'category': 'Tool Error',
+                'metric': 'Radon not installed',
+                'value': 'Unable to analyze complexity',
+                'score': 50
+            })
+        except subprocess.TimeoutExpired:
+            logger.error("Radon analysis timed out")
+            findings.append({
+                'category': 'Tool Error',
+                'metric': 'Radon timeout',
+                'value': 'Analysis took too long',
+                'score': 50
+            })
         except Exception as e:
             logger.error(f"Radon failed: {e}")
+            findings.append({
+                'category': 'Tool Error',
+                'metric': 'Radon error',
+                'value': str(e),
+                'score': 50
+            })
         return findings
 
     def _run_bandit(self):
@@ -108,23 +133,53 @@ class EvaluationEngine:
             # Run bandit
             result = subprocess.run(
                 ['bandit', '-r', self.temp_dir, '-f', 'json'], 
-                capture_output=True, text=True
+                capture_output=True, text=True, timeout=60
             )
             # Bandit returns exit code 1 if issues found, so we check stdout
             if result.stdout:
                 try:
                     data = json.loads(result.stdout)
                     for issue in data.get('results', []):
+                        severity_score = {
+                            'HIGH': 0,
+                            'MEDIUM': 40,
+                            'LOW': 70
+                        }.get(issue['issue_severity'], 50)
+                        
                         findings.append({
                             'category': 'Security',
                             'metric': issue['issue_text'],
                             'value': issue['issue_severity'],
-                            'score': 0 if issue['issue_severity'] == 'HIGH' else 50
+                            'score': severity_score,
+                            'file': issue.get('filename', 'Unknown'),
+                            'line': issue.get('line_number', 0)
                         })
-                except json.JSONDecodeError:
-                    pass
+                except json.JSONDecodeError as e:
+                    logger.error(f"Failed to parse Bandit output: {e}")
+        except FileNotFoundError:
+            logger.error("Bandit not found. Please install bandit: pip install bandit")
+            findings.append({
+                'category': 'Tool Error',
+                'metric': 'Bandit not installed',
+                'value': 'Unable to analyze security',
+                'score': 50
+            })
+        except subprocess.TimeoutExpired:
+            logger.error("Bandit analysis timed out")
+            findings.append({
+                'category': 'Tool Error',
+                'metric': 'Bandit timeout',
+                'value': 'Analysis took too long',
+                'score': 50
+            })
         except Exception as e:
             logger.error(f"Bandit failed: {e}")
+            findings.append({
+                'category': 'Tool Error',
+                'metric': 'Bandit error',
+                'value': str(e),
+                'score': 50
+            })
         return findings
 
     def _calculate_score(self, findings):

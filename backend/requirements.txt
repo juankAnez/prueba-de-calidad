@@ -1,0 +1,48 @@
+# Core Django
+Django==5.2.8
+djangorestframework==3.15.2
+django-cors-headers==4.6.0
+
+# Authentication
+djangorestframework-simplejwt==5.3.1
+
+# Database
+psycopg2-binary==2.9.10  # If using PostgreSQL
+
+# Celery for async tasks
+celery==5.4.0
+redis==5.2.0
+
+# Code Analysis Tools
+radon==6.0.1
+bandit==1.8.0
+
+# PDF Generation
+reportlab==4.2.5
+
+# AI Integration
+google-generativeai==0.8.3
+
+# Environment Management
+python-dotenv==1.0.1
+
+# API Documentation
+drf-spectacular==0.27.2
+
+# Validation
+validators==0.34.0
+
+# Development Tools
+ipython==8.31.0
+ipdb==0.13.13
+
+# Testing
+pytest==8.3.4
+pytest-django==4.9.0
+pytest-cov==6.0.0
+factory-boy==3.3.1
+
+# Code Quality
+flake8==7.1.1
+black==24.10.0
+isort==5.13.2
